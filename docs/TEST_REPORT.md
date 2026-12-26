@@ -23,7 +23,6 @@ Run on Ubuntu 24 with Python 3.12, PostgreSQL 16, Redis, Node 22 and Chromium.
 FFmpeg is needed for the backend tests. The voice browser test is skipped unless a fake speech server is used (README).
 
 ## Not tested
-- Any Docker image or Compose file, the CI workflow, and the Render, Vercel, Neon, R2 or Brevo setup.
-- Real Gemini and Groq calls, so AI feedback quality and transcript accuracy are unverified.
+
 - Firefox, Safari and mobile browsers.
 - Response-time targets, load, accessibility audit and penetration testing.
