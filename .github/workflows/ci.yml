@@ -1,0 +1,81 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: interviewmate
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: interviewmate_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U interviewmate" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://interviewmate:ci-password@localhost:5432/interviewmate_test
+      TEST_DATABASE_URL: postgresql+psycopg://interviewmate:ci-password@localhost:5432/interviewmate_test
+      JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: alembic upgrade head
+      - run: alembic check
+      - run: alembic downgrade base
+      - run: pytest --cov=app --cov-fail-under=80
+      - run: pip install pip-audit && pip-audit -r requirements.txt
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build db redis mail api worker web
+      - run: curl --fail --retry 10 --retry-all-errors --retry-delay 3 http://localhost:5173/api/v1/health/ready
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci && npx playwright install --with-deps chromium && npm run e2e
+        working-directory: frontend
+      - run: docker compose logs
+        if: failure()
+  production-images:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: cipassword
+      JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
+      APP_URL: https://ci.example.com
+      MAIL_FROM: ci@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f docker-compose.prod.yml up -d --build
+      - run: curl --fail --retry 20 --retry-all-errors --retry-delay 3 http://localhost:8080/api/v1/health/ready
+      - run: docker compose -f docker-compose.prod.yml logs
+        if: failure()
