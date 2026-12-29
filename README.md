@@ -131,23 +131,3 @@ Frontend (Node 22):
 
 The log should show the task returning `pong`.
 
-## Common problems
-
-- **Feedback stays "Analysing…":** check `docker compose logs worker`.
-- **"column ai_consent_at does not exist":** run `docker compose run --rm migrate`.
-- **Answer stays "Transcribing…":** check `docker compose logs worker`. After 5 minutes a Retry button appears.
-- **Speech service busy / `http_429`:** the Groq free limit was reached; retry later or type the answer.
-- **Permission denied on /data/audio:** `docker compose down`, then `docker volume rm interviewmate_audio` (deletes recordings).
-- **Questions always say "question bank":** check the key, then `docker compose logs api` for `Question generation failed`.
-  `http_429` is a rate limit; `http_404` means the model name in `GEMINI_MODEL` is not available to your key.
-- **"No questions are available":** run `docker compose run --rm migrate` to load the question bank.
-- **Set JWT_SECRET:** your `.env` is from an older phase. Add the new lines from `.env.example`.
-- **ModuleNotFoundError: jwt / argon2:** rebuild with `docker compose up --build`.
-- **"Cannot find package react-router-dom" in the web container:** run `docker compose up --build -V web`.
-- **No email arrives:** check `docker compose logs worker`.
-- **429 Too many attempts:** wait, or in development run `docker compose exec redis redis-cli flushdb` (also empties the job queue).
-- **Port already in use (5432, 6379, 8000, 5173):** stop the other program or change the left-hand port in `docker-compose.yml`.
-- **`migrate` fails on password:** the volume keeps the first password. `docker compose down -v` resets it and deletes local data.
-- **`tables already exist` during migration:** the database was filled by something other than Alembic. Reset it as above.
-- **Page does not reload on save (Windows):** keep the project inside the WSL filesystem.
-- **New npm package not found in the container:** run `docker compose up --build -V web`.
